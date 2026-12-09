@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>SxS Level-Uhr</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one column tool. Live status first, then the tempo fields, the forecast table, and sync/season tools last. */
+:root {
+  --bg: #eceff5;
+  --surface: #ffffff;
+  --surface-2: #f2f4fa;
+  --line: #d8dde9;
+  --ink: #161b2b;
+  --ink-2: #566078;
+  --accent: #4f46c8;
+  --accent-ink: #ffffff;
+  --accent-soft: #e7e5fb;
+  --warn: #8f5200;
+  --warn-soft: #fbecd0;
+  --good: #17754a;
+  --bad: #b3261e;
+  --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1220;
+    --surface: #171b2d;
+    --surface-2: #1e233a;
+    --line: #2c3250;
+    --ink: #e8ebf6;
+    --ink-2: #9aa3c0;
+    --accent: #a49bff;
+    --accent-ink: #14112e;
+    --accent-soft: #29274f;
+    --warn: #f0b44c;
+    --warn-soft: #3a2d12;
+    --good: #5fd197;
+    --bad: #ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1220;
+  --surface: #171b2d;
+  --surface-2: #1e233a;
+  --line: #2c3250;
+  --ink: #e8ebf6;
+  --ink-2: #9aa3c0;
+  --accent: #a49bff;
+  --accent-ink: #14112e;
+  --accent-soft: #29274f;
+  --warn: #f0b44c;
+  --warn-soft: #3a2d12;
+  --good: #5fd197;
+  --bad: #ff8a80;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 var(--font-body);
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 14px; }
+.top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+h1 { font: 700 24px/1.15 var(--font-display); margin: 0; text-wrap: balance; }
+.sub { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.chip {
+  font-size: 12px; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 99px; padding: 3px 10px; white-space: nowrap;
+}
+.chip[data-s="sync"] { color: var(--good); }
+.chip[data-s="error"] { color: var(--bad); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+h2 {
+  font: 600 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: .09em;
+  color: var(--ink-2); margin: 0 0 12px;
+}
+
+.banner {
+  background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; display: flex; flex-wrap: wrap;
+  gap: 8px 14px; align-items: center; justify-content: space-between; font-size: 14px;
+}
+
+.lvlrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.lvlcap { font-size: 13px; color: var(--ink-2); }
+.lvl { font: 700 60px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.expline { margin-left: auto; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+.expline b { color: var(--ink); font-weight: 600; }
+.bar { height: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin-top: 12px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.need { font-size: 13px; color: var(--ink-2); margin-top: 8px; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
+.tile { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.tile .lab { font-size: 12px; color: var(--ink-2); }
+.tile .big { font: 600 28px/1.15 var(--font-display); font-variant-numeric: tabular-nums; margin-top: 2px; overflow-wrap: anywhere; }
+.tile .small { font-size: 13px; color: var(--ink-2); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); min-width: 0; }
+input, select {
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 10px; min-width: 0; width: 100%;
+}
+input.rate { font: 600 20px/1.2 var(--font-display); font-variant-numeric: tabular-nums; padding: 10px; }
+input.bad { border-color: var(--bad); }
+button {
+  font: inherit; font-weight: 500; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 14px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.danger { color: var(--bad); }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { font-size: 13px; color: var(--ink-2); margin: 10px 0 0; max-width: 62ch; }
+.msg { font-size: 13px; min-height: 1.4em; margin-top: 8px; color: var(--ink-2); }
+.msg.bad { color: var(--bad); }
+
+.prevhead { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; margin-bottom: 12px; }
+.prevhead h2 { margin: 0; flex: 1 1 100%; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.seg input { width: 5.2em; }
+.rows { width: 6em; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 500px; }
+th, td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+th { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+th:first-child, td:first-child { text-align: left; }
+td:first-child { font: 600 16px var(--font-display); }
+tbody tr:last-child td { border-bottom: 0; }
+.badge { font: 500 11px var(--font-body); background: var(--warn-soft); color: var(--warn); border-radius: 99px; padding: 1px 8px; margin-left: 8px; vertical-align: 2px; }
+
+details.card summary { cursor: pointer; font: 600 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: .09em; color: var(--ink-2); }
+details.card[open] summary { margin-bottom: 14px; }
+.stack { display: grid; gap: 18px; }
+textarea {
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; min-height: 120px; resize: vertical;
+}
+.btnrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.foot { font-size: 12px; color: var(--ink-2); max-width: 70ch; }
+@media (max-width: 480px) {
+  .lvl { font-size: 52px; }
+  .expline { margin-left: 0; text-align: left; flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar i { transition: width .6s ease; }
+}
+</style>
+
+<main class="wrap">
+  <header class="top">
+    <div>
+      <h1>Level-Uhr</h1>
+      <div class="sub" data-i18n="sub"></div>
+    </div>
+    <div class="btnrow">
+      <div class="seg" id="langSeg" role="group" aria-label="Language">
+        <button type="button" data-lang="de" aria-pressed="false">DE</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;"><span data-i18n="seasonLab"></span>
+        <select id="season" style="width:auto"></select>
+      </label>
+      <span class="chip" id="chip" data-s="local"></span>
+    </div>
+  </header>
+
+  <div class="banner" id="exampleBanner" hidden>
+    <span data-i18n="exTxt"></span>
+    <button type="button" class="primary" id="jumpSync" data-i18n="exBtn"></button>
+  </div>
+
+  <section class="card" data-i18n-aria="ariaNow">
+    <h2 data-i18n="hNow"></h2>
+    <div class="lvlrow">
+      <span class="lvlcap" data-i18n="lvlCap"></span>
+      <span class="lvl" id="lvl">–</span>
+      <span class="expline"><b id="expNow">–</b> / <span id="expNeed">–</span> EXP · <span id="pct">–</span></span>
+    </div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="barBox"><i id="barFill"></i></div>
+    <div class="need" id="needLine"></div>
+    <div class="tiles">
+      <div class="tile">
+        <div class="lab" data-i18n="nextIn"></div>
+        <div class="big" id="countNext">–</div>
+        <div class="small" id="etaNext"></div>
+      </div>
+      <div class="tile">
+        <div class="lab" id="goalLab"></div>
+        <div class="big" id="countGoal">–</div>
+        <div class="small" id="etaGoal"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" data-i18n-aria="ariaPace">
+    <h2 data-i18n="hPace"></h2>
+    <div class="fields">
+      <label for="rate"><span data-i18n="rateLab"></span>
+        <input id="rate" class="rate" type="text" inputmode="decimal" autocomplete="off" data-i18n-ph="ratePh">
+      </label>
+      <label for="goal"><span data-i18n="goalLab"></span>
+        <input id="goal" type="text" inputmode="numeric" autocomplete="off">
+      </label>
+    </div>
+    <p class="hint" data-i18n="paceHint"></p>
+  </section>
+
+  <section class="card" data-i18n-aria="ariaBoost">
+    <h2 data-i18n="hBoost"></h2>
+    <div class="btnrow">
+      <button type="button" class="primary" id="boostBtn"></button>
+      <span class="msg" id="boostMsg" role="status" aria-live="polite"></span>
+    </div>
+    <p class="hint" id="boostLast" style="margin-top:0"></p>
+    <p class="hint" data-i18n="boostHint"></p>
+  </section>
+
+  <section class="card" data-i18n-aria="ariaPrev">
+    <div class="prevhead">
+      <h2 data-i18n="hPrev"></h2>
+      <div>
+        <div class="lab" style="font-size:12px;color:var(--ink-2);margin-bottom:4px" data-i18n="stepLab"></div>
+        <div class="seg" id="stepSeg">
+          <button type="button" data-step="1" aria-pressed="false" data-i18n="step1"></button>
+          <button type="button" data-step="5" aria-pressed="false" data-i18n="step5"></button>
+          <button type="button" data-step="10" aria-pressed="false" data-i18n="step10"></button>
+          <button type="button" data-step="c" aria-pressed="false" data-i18n="stepC"></button>
+          <input id="customStep" type="text" inputmode="numeric" data-i18n-aria="customAria" autocomplete="off">
+        </div>
+      </div>
+      <label for="rowsSel" style="width:auto"><span data-i18n="rowsLab"></span>
+        <select id="rowsSel" class="rows"></select>
+      </label>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th data-i18n="thLevel"></th><th data-i18n="thNeed"></th><th data-i18n="thLeft"></th><th data-i18n="thWhen"></th></tr></thead>
+        <tbody id="prevBody"></tbody>
+      </table>
+    </div>
+    <p class="hint" id="prevNote"></p>
+  </section>
+
+  <section class="card" data-i18n-aria="ariaSync">
+    <h2 data-i18n="hSync"></h2>
+    <form id="syncForm" class="stack" style="gap:12px">
+      <div class="fields">
+        <label for="syncLvl"><span data-i18n="syncLvlLab"></span>
+          <input id="syncLvl" type="text" inputmode="numeric" autocomplete="off">
+        </label>
+        <label for="syncExp"><span data-i18n="syncExpLab"></span>
+          <input id="syncExp" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+        </label>
+      </div>
+      <div class="btnrow">
+        <button type="submit" class="primary" data-i18n="apply"></button>
+        <span class="msg" id="syncMsg" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+    <p class="hint" data-i18n="syncHint"></p>
+  </section>
+
+  <details class="card" id="tools">
+    <summary data-i18n="toolsSum"></summary>
+    <div class="stack">
+      <label for="modeSel"><span data-i18n="modeLab"></span>
+        <select id="modeSel">
+          <option value="reach" data-i18n="modeReach"></option>
+          <option value="leave" data-i18n="modeLeave"></option>
+        </select>
+      </label>
+      <p class="hint" style="margin-top:-8px" data-i18n="modeHint"></p>
+
+      <form id="addForm" class="stack" style="gap:10px">
+        <div class="fields">
+          <label for="addId"><span data-i18n="addIdLab"></span>
+            <input id="addId" type="text" inputmode="numeric" autocomplete="off" placeholder="7">
+          </label>
+        </div>
+        <label for="addText"><span data-i18n="addTextLab"></span>
+          <textarea id="addText" spellcheck="false" placeholder="2&#9;80&#10;3&#9;90&#10;4&#9;90"></textarea>
+        </label>
+        <div class="btnrow">
+          <button type="submit" data-i18n="addSave"></button>
+          <button type="button" class="danger" id="delSeason" data-i18n="addDel" hidden></button>
+          <span class="msg" id="addMsg" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+
+      <div class="btnrow">
+        <button type="button" class="danger" id="resetBtn" data-i18n="reset"></button>
+      </div>
+    </div>
+  </details>
+
+  <p class="foot" data-i18n="foot"></p>
+</main>
+
+<script>
+const BUILTIN = {"1":[80,90,90,90,90,90,90,90,100,350,355,360,370,375,390,400,450,500,500,1483,1844,1865,1916,2043,2067,2169,2437,2536,2860,2995,3607,3794,3876,3996,4261,4289,4510,4928,5086,17203,19189,21484,21509,23052,24627,25480,26852,29068,32008,33168,33332,34095,35628,35929,37680,38331,38878,39016,41731,43128,45042,45412,47152,47282,47340,50487,53076,54257,54405,197114,310414,330204,334735,348791,360389,360701,362826,378632,379059,408765,440713,464670,467234,477970,484690,509874,513879,527583,532378,583801,612907,643189,644274,670957,678226,706678,712891,749807,751452,886086,888547,926501,964086,1012164,1054111,1096529,1135645,1174997,1214584,1258533,1303677,1348574,1393941,1439780,1486091,1532872,1580125,1627849,1676044,1730017,1783360,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196,1833196],"2":[80,90,90,90,90,90,90,90,100,350,355,360,370,375,390,400,450,500,500,1483,1844,1865,1916,2043,2067,2169,2437,2536,2860,2995,3607,3794,3876,3996,4261,4289,4510,4928,5086,17203,19189,21484,21509,23052,24627,25480,26852,29068,32008,33168,33332,34095,35628,35929,37680,38331,38878,39016,41731,43128,45042,45412,47152,47282,47340,50487,53076,54257,54405,197114,310414,330204,334735,348791,360389,360701,362826,378632,379059,408765,440713,464670,467234,477970,484690,509874,513879,527583,532378,583801,612907,643189,644274,670957,678226,706678,712891,749807,751452,2904398,3027527,3032011,3117883,3191855,3220513,3258763,3346658,3389858,3548753,3631694,3771824,3796167,3866624,3924404,4029348,4101565,4245434,4245686,4514881,4566377,4752888,4866448,5012377,5016341,5178619,5229563,5423881,5459728,6335318,6342809,6791971,7349165,7896724,8431041,8948504,9536985,10062872,10591166,11201308,11280750,11334730,11387696,11440662,11493628,11546594,11599560,11652526,11679009,11731975,11784941,11811613,11838097,11864580,11917547,11970514,12049964,12155898,12208865,12261832,12314799,12394079,12447046,12500012,12500012,12526495,12579461,12632427,12658910,12711876,12764842,12817637,12870602,12950050,13029499,13082464,13135429,13188395,13214878,13267843,13320809,13372809,13399290,13425771,13452251,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732,13478732],"3":[80,90,90,90,90,90,90,90,100,350,355,360,370,375,390,400,450,500,500,1483,1844,1865,1916,2043,2067,2169,2437,2536,2860,2995,3607,3794,3876,3996,4261,4289,4510,4928,5086,17203,19189,21484,21509,23052,24627,25480,26852,29068,32008,33168,33332,34095,35628,35929,37680,38331,38878,39016,41731,43128,45042,45412,47152,47282,47340,50487,53076,54257,54405,197114,310414,330204,334735,348791,360389,360701,362826,378632,379059,408765,440713,464670,467234,477970,484690,509874,513879,527583,532378,583801,612907,643189,644274,670957,678226,706678,712891,749807,751452,2904398,3027527,3032011,3117883,3191855,3220513,3258763,3346658,3389858,3548753,3631694,3771824,3796167,3866624,3924404,4029348,4101565,4245434,4245686,4514881,4566377,4752888,4866448,5012377,5016341,5178619,5229563,5423881,5459728,6335318,22859655,23541185,23587156,24290510,24337860,25112507,25161277,25962089,26062556,26920314,27780149,28608441,28773140,29687769,29800863,30864506,30980992,32025290,32205262,33270698,34387276,35609150,35871344,37143639,37211154,38460179,38529719,39822474,40037353,43248083,44969859,48762878,52604320,56396556,60225668,63980989,67994521,71934262,76039985,80194876,80600630,81009637,81415408,81685922,81821179,82226950,82632720,82903234,83309005,83714776,83985290,84388130,84658635,84929139,85334896,85605400,85875905,86281661,86552166,86822670,86957923,87237117,87507648,87913445,103526684,114131779,114434891,114586448,114889559,115192672,115344229,115928916,116231965,116686535,116838059,117444154,117747201,117898726,118353296,118656343,118807868,119120332,119271871,119726482,120029557,120181095,120484169,120787245,121090319,105899150,106656837,106969019,107120569,107423670,107726771,108332972,108484523,109242275,109545375,109696926,110000026,110293284,110444820,110747894,111050968,111657115,111808652,111960189,112263263,112414799,112717873,113019510,113322580,113625650,113777185,114080255,114080255,114231790,114231790,114383325,114498509,114534860,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996,114649996],"4":[80,90,90,90,90,90,90,90,100,350,355,360,370,375,390,400,450,500,500,1483,1844,1865,1916,2043,2067,2169,2437,2536,2860,2995,3607,3794,3876,3996,4261,4289,4510,4928,5086,17203,19189,21484,21509,23052,24627,25480,26852,29068,32008,33168,33332,34095,35628,35929,37680,38331,38878,39016,41731,43128,45042,45412,47152,47282,47340,50487,53076,54257,54405,197114,310414,330204,334735,348791,360389,360701,362826,378632,379059,408765,440713,464670,467234,477970,484690,509874,513879,527583,532378,583801,612907,643189,644274,670957,678226,706678,712891,749807,751452,2904398,3027527,3032011,3117883,3191855,3220513,3258763,3346658,3389858,3548753,3631694,3771824,3796167,3866624,3924404,4029348,4101565,4245434,4245686,4514881,4566377,4752888,4866448,5012377,5016341,5178619,5229563,5423881,5459728,6335318,22859655,23541185,23587156,24290510,24337860,25112507,25161277,25962089,26062556,26920314,27780149,28608441,28773140,29687769,29800863,30864506,30980992,32025290,32205262,33270698,34387276,35609150,35871344,37143639,37211154,38460179,38529719,39822474,40037353,43248083,384397189,395865205,396350698,409177436,409177436,422418979,422934039,437149695,438210719,453833849,468396986,484113075,485851805,502143700,503337628,519592952,520822698,538272785,540172742,557963011,576777448,595380011,596764450,617434129,620286073,641012583,642481335,663183389,665452610,744690971,744690971,804233453,864436925,925029631,986011570,1047382743,1110376404,1173889043,1235194660,1298187639,1302471254,1305533399,1306961497,1309817693,1312673889,1315530085,1318386280,1321242476,1322670574,1325526770,1328382966,1331308702,1334165048,1337021393,1339877738,1342734083,1345590428,1348446774,1351303119,1354159464,1357015809,1359833971,1362690236,1365546501,1368402766,1369830899,1372687164,1375543428,1378399693,1381255958,1384112223,1385490351,1388346513,1391202675,1392630756,1395486917,1398343079,1401199241,1404055402,1406911564,1408339645,1411302011,1414158388,1417014765,1419871142,1422727519,1425583895,1427012084,1429868461,1432724838,1435581215,1436995360,1439851709,1442708058,1445564407,1448420756,1451277105,1454133454,1455561628,1458417977,1461274326,1463946577,1466802567,1469658556,1472514546,1473942540,1476798530,1479654519,1482510509,1485366498,1488222487,1491390587,1494247175,1497103763,1498532057,1501388645,1504245233,1507101820,1509958408,1511386702,1514243290,1516329564,1519184700,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835,1522039835],"5":[80,90,90,90,90,90,90,90,100,350,355,360,370,375,390,400,450,500,500,1483,1844,1865,1916,2043,2067,2169,2437,2536,2860,2995,3607,3794,3876,3996,4261,4289,4510,4928,5086,17203,19189,21484,21509,23052,24627,25480,26852,29068,32008,33168,33332,34095,35628,35929,37680,38331,38878,39016,41731,43128,45042,45412,47152,47282,47340,50487,53076,54257,54405,197114,310414,330204,334735,348791,360389,360701,362826,378632,379059,408765,440713,464670,467234,477970,484690,509874,513879,527583,532378,583801,612907,643189,644274,670957,678226,706678,712891,749807,751452,2904398,3027527,3032011,3117883,3191855,3220513,3258763,3346658,3389858,3548753,3631694,3771824,3796167,3866624,3924404,4029348,4101565,4245434,4245686,4514881,4566377,4752888,4866448,5012377,5016341,5178619,5229563,5423881,5459728,6335318,22859655,23541185,23587156,24290510,24337860,25112507,25161277,25962089,26062556,26920314,27780149,28608441,28773140,29687769,29800863,30864506,30980992,32025290,32205262,33270698,34387276,35609150,35871344,37143639,37211154,38460179,38529719,39822474,40037353,43248083,384397189,395865205,396350698,409177436,409177436,422418979,422934039,437149695,438210719,453833849,468396986,484113075,485851805,502143700,503337628,519592952,520822698,538272785,540172742,557963011,576777448,595380011,596764450,617434129,620286073,641012583,642481335,663183389,665452610,744690971,2620623845,2703801921,2703801921,2792192360,2794759820,2888754553,2888754553,2980438827,2980438827,3096164727,3194748619,3295905907,3301859736,3403342750,3406408972,3520595075,3520595075,3632079837,3638585746,3764255949,3875294137,3997808227,4001361860,4124210958,4127871200,4265935534,4269705583,4611633646,4819261842,5241197635,5463561867,5897456119,6333530684,6771785560,7199857482,7648291229,8099632058,8553879969,9011034962,9455099919,9472937158,9488937390,9488937390,9488937390,9504937622,9552938319,9560938435,9560938435,9576938667,9576938667,9592210130,9592210130,9592210130,9592210130,9608209145,9608209145,9608209145,9608209145,9616208652,9616208652,9631501763,9695493123,9703492043,9711490963,9711490963,9727488802,9735487722,9759484482,9759484482,9759484482,9785529212,9809531003,9809531003,9825532198,9849533990,9873535781,9897537573,9945541156,9953541754,9961542351,9967495071,9975494022,9983492973,9983492973,9991491924,9991491924,9991491924,9991491924,9991491924,9991491924,9992732141,9992732141,9992732141,10040731815,10040731815,10056731706,10072731597,10128731216,10136731162,10160730999,10168827598,10168827598,10176827619,10184827641,10192827663,10208827706,10216827728,10216827728,10224827750,10224827750,10240386648,10256386001,10288384708,10288384708,10288384708,10288384708,10288384708,10288384708,10288384708,10296384384,10325676141,10349668870,10357666447,10481462149,10605257850,10729053552,10852849253,10976644955,11100440657,11224236358,11348032060,11471827761,11595623463,11719419165,11843214866,11967010568,12090806269,12214601971,12338397672,12462193374,12585989076,12709784777,12833580479,12957376180,13081171882,13204967584,13328763285,13452558987,13576354688,13700150390,13823946092,13947741793,14071537495,14195333196,14319128898,14442924600,14566720301,14690516003,14814311704,14938107406,15061903108,15185698809,15309494511,15433290212,15557085914,15680881615,15804677317,15928473019,16052268720,16176064422,16299860123,16423655825,16547451527,16671247228,16795042930,16918838631,17042634333,17166430035,17290225736,17414021438,17414021438,17414021438,17414021438,17414021438,17414021438,17414021438,17414021438,17414021438,17414021438,17414021438],"6":[80,90,90,90,90,90,90,90,100,350,355,360,370,375,390,400,450,500,500,1483,1844,1865,1916,2043,2067,2169,2437,2536,2860,2995,3607,3794,3876,3996,4261,4289,4510,4928,5086,17203,19189,21484,21509,23052,24627,25480,26852,29068,32008,33168,33332,34095,35628,35929,37680,38331,38878,39016,41731,43128,45042,45412,47152,47282,47340,50487,53076,54257,54405,197114,310414,330204,334735,348791,360389,360701,362826,378632,379059,408765,440713,464670,467234,477970,484690,509874,513879,527583,532378,583801,612907,643189,644274,670957,678226,706678,712891,749807,751452,2904398,3027527,3032011,3117883,3191855,3220513,3258763,3346658,3389858,3548753,3631694,3771824,3796167,3866624,3924404,4029348,4101565,4245434,4245686,4514881,4566377,4752888,4866448,5012377,5016341,5178619,5229563,5423881,5459728,6335318,22859655,23541185,23587156,24290510,24337860,25112507,25161277,25962089,26062556,26920314,27780149,28608441,28773140,29687769,29800863,30864506,30980992,32025290,32205262,33270698,34387276,35609150,35871344,37143639,37211154,38460179,38529719,39822474,40037353,43248083,384397189,395865205,396350698,409177436,409177436,422418979,422934039,437149695,438210719,453833849,468396986,484113075,485851805,502143700,503337628,519592952,520822698,538272785,540172742,557963011,576777448,595380011,596764450,617434129,620286073,641012583,642481335,663183389,665452610,744690971,2620623845,2703801921,2703801921,2792192360,2794759820,2888754553,2888754553,2980438827,2980438827,3096164727,3194748619,3295905907,3301859736,3403342750,3406408972,3520595075,3520595075,3632079837,3638585746,3764255949,3875294137,3997808227,4001361860,4124210958,4127871200,4265935534,4269705583,4611633646,4819261842,5241197635,8396775166,8653446722,8653446722,8911452623,8918009398,9183952180,9231226526,9520477986,9520477986,10681570731,11006427414,11343026943,11351297399,11689972571,11698491140,12065130378,12117775138,12497519344,12515594045,12898073116,13316305447,13723543441,13733422271,14153470135,14163645330,14596905141,14617866043,15813682227,16521078957,18187390959,18897940215,20361206645,21811333047,23293798529,24763123984,26234469112,27727032968,29243845062,30787934907,32273417758,32296771023,32341229701,32341229701,32341229701,32363459040,32474605736,32496835075,32496835075,32541293753,32541293753,32589250035,32589250035,32589250035,32589250035,32611481763,32611481763,32611481763,32611481763,32633713491,32655945220,32701507562,32879367371,32901599847,32923832324,32923832324,32968297276,32990529752,33057227181,33057227181,33057227181,33122408106,33189102477,33189102477,33233565391,33278028306,33344722677,33411417048,33544805790,33567037247,33589268704,33611214153,33633445421,33655676688,33655676688,33677907956,33677907956,33677907956,33677907956,33677907956,33677907956,33681686478,33681686478,33681686478,33748387773,33748387773,33792855303,33837322833,33992959188,34015192953,34081894248,34122729268,34122729268,34144960663,34167192059,34189423454,34233886245,34233886245,34233886245,34256117641,34256117641,34297598639,34342057560,34430975402,34453204863,34453204863,34453204863,34453204863,34453204863,34475434323,34497663784,34584195697,34650879473,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398,34673107398]};
+
+/*CORE-START*/
+function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
+
+// arr[i] = EXP value of table row for level i+2.
+// mode "reach": row N = EXP to go from N-1 to N. mode "leave": row N = EXP to go from N to N+1 (level 1 reuses row 2).
+function buildSeason(arr, mode) {
+  const need = [null];
+  if (mode === 'leave') {
+    need[1] = arr[0];
+    for (let l = 2; l <= arr.length + 1; l++) need[l] = arr[l - 2];
+  } else {
+    for (let l = 1; l <= arr.length; l++) need[l] = arr[l - 1];
+  }
+  const maxLevel = need.length;
+  const cum = [0, 0];
+  for (let L = 2; L <= maxLevel; L++) cum[L] = cum[L - 1] + need[L - 1];
+  const last = maxLevel - 1;
+  let run = 1;
+  while (last - run >= 1 && need[last - run] === need[last]) run++;
+  const runStartL = last - run + 1;
+  const flag = [];
+  for (let L = 2; L <= maxLevel; L++) flag[L] = run >= 3 && (L - 1) > runStartL;
+  return { maxLevel, need, cum, flag };
+}
+
+function levelAt(S, P) {
+  let lo = 1, hi = S.maxLevel;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (S.cum[mid] <= P) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+
+function live(S, anchor, rate, now) {
+  const L0 = clamp(Math.round(anchor.level) || 1, 1, S.maxLevel);
+  const P0 = S.cum[L0] + Math.max(0, anchor.exp || 0);
+  const hours = Math.max(0, (now - anchor.t) / 3600000);
+  const P = P0 + Math.max(0, rate) * hours;
+  const level = levelAt(S, P);
+  const exp = P - S.cum[level];
+  const need = level < S.maxLevel ? S.need[level] : Infinity;
+  return { P, level, exp, need };
+}
+
+function secondsTo(S, P, rate, L) {
+  const rem = S.cum[L] - P;
+  if (rem <= 0) return 0;
+  if (!(rate > 0)) return Infinity;
+  return rem / rate * 3600;
+}
+
+// Accepts "1.500.000", "1,500,000", "2,5m", "2.5m", "12k", "1.2b". Dots/commas are thousands separators
+// when they form groups of three digits, otherwise a decimal mark.
+function parseNum(str) {
+  if (typeof str !== 'string') return NaN;
+  const s = str.trim().toLowerCase().replace(/\s/g, '');
+  if (!s) return NaN;
+  const m = s.match(/^([\d.,]+)(k|mio|mrd|m|b)?$/);
+  if (!m) return NaN;
+  let num = m[1];
+  const suf = m[2];
+  const hasDot = num.includes('.'), hasComma = num.includes(',');
+  if (hasDot && hasComma) {
+    const dec = num.lastIndexOf('.') > num.lastIndexOf(',') ? '.' : ',';
+    const grp = dec === '.' ? ',' : '.';
+    num = num.split(grp).join('').replace(dec, '.');
+  } else if (hasDot || hasComma) {
+    const sep = hasDot ? '.' : ',';
+    const thousands = new RegExp('^\\d{1,3}(\\' + sep + '\\d{3})+$').test(num);
+    num = thousands ? num.split(sep).join('') : num.replace(sep, '.');
+  }
+  const v = parseFloat(num);
+  if (!isFinite(v)) return NaN;
+  const mult = suf ? { k: 1e3, m: 1e6, mio: 1e6, mrd: 1e9, b: 1e9 }[suf] : 1;
+  return v * mult;
+}
+
+// Output formatting follows the active language; the app swaps this object when the language changes.
+let FMT = { locale: 'de-DE', day: 'T', today: 'heute', tomorrow: 'morgen', over: 'über 100 Jahre' };
+function setFmt(f) { FMT = f; }
+
+function fmtInt(n) { return Number.isFinite(n) ? Math.floor(n).toLocaleString(FMT.locale) : '–'; }
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function fmtDur(sec) {
+  if (!Number.isFinite(sec)) return '–';
+  if (sec > 3.15e9) return FMT.over;
+  const s = Math.floor(sec);
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+  if (d > 0) return d + FMT.day + ' ' + pad(h) + 'h ' + pad(m) + 'm';
+  if (h > 0) return h + 'h ' + pad(m) + 'm ' + pad(ss) + 's';
+  if (m > 0) return m + 'm ' + pad(ss) + 's';
+  return ss + 's';
+}
+
+function fmtEta(ms, nowMs) {
+  if (!Number.isFinite(ms) || ms - nowMs > 3.15e12) return '–';
+  const d = new Date(ms), n = new Date(nowMs);
+  const t = d.toLocaleTimeString(FMT.locale, { hour: '2-digit', minute: '2-digit' });
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(d) - day(n)) / 86400000);
+  if (diff === 0) return FMT.today + ' ' + t;
+  if (diff === 1) return FMT.tomorrow + ' ' + t;
+  const o = { weekday: 'short', day: '2-digit', month: '2-digit' };
+  if (diff > 200) o.year = '2-digit';
+  return d.toLocaleDateString(FMT.locale, o) + ' ' + t;
+}
+
+function parseTable(text) {
+  const rows = new Map();
+  for (const raw of String(text).replace(/\r/g, '').split('\n')) {
+    const s = raw.trim();
+    if (!s) continue;
+    const m = s.match(/^(\d+)(?:\s*Season Lv \d+)?[\s;|]+([\d.,]+)$/i);
+    if (!m) continue;
+    const lv = +m[1];
+    if (rows.has(lv)) return { err: 'dup', n: lv };
+    rows.set(lv, parseInt(m[2].replace(/[.,]/g, ''), 10));
+  }
+  if (!rows.size) return { err: 'none' };
+  const lv = [...rows.keys()].sort((a, b) => a - b);
+  if (lv[0] !== 2) return { err: 'start' };
+  for (let i = 0; i < lv.length; i++) if (lv[i] !== i + 2) return { err: 'gap', n: i + 2 };
+  return { arr: lv.map(l => rows.get(l)) };
+}
+/*CORE-END*/
+
+(function () {
+  const $ = id => document.getElementById(id);
+  const LS_KEY = 'sxs-levelclock-v1';
+  const ROW_CHOICES = [5, 10, 15, 20, 30];
+  const BOOST_HOURS = 2;
+  let resetArmed = false, resetTimer = null;
+
+  // ---------- language ----------
+  const I18N = {
+    de: {
+      sub: 'Sword x Staff · EXP laufen in Echtzeit mit', seasonLab: 'Season',
+      chipLocal: 'Nur dieser Browser', chipLocalTip: 'Gespeichert im Browser. Mit claude.ai-Anmeldung wird der Stand auch geräteübergreifend gesichert.',
+      chipSaving: 'Speichert …', chipSync: 'Synchronisiert', chipSyncTip: 'Der Stand ist in deinem Konto gesichert und auf allen Geräten gleich.',
+      chipError: 'Sync nicht erreichbar', chipErrorTip: 'Die letzte Änderung ist nur in diesem Browser gespeichert.',
+      exTxt: 'Das sind Beispielwerte. Gleiche unten mit deinem Spielstand ab.', exBtn: 'Jetzt abgleichen',
+      ariaNow: 'Aktueller Stand', hNow: 'Jetzt', lvlCap: 'Level', nextIn: 'Nächstes Level in',
+      ariaPace: 'Tempo und Ziel', hPace: 'Tempo und Ziel', rateLab: 'EXP pro Stunde', ratePh: 'z. B. 250.000 oder 2,5m', goalLab: 'Wunschlevel',
+      paceHint: 'Wenn sich dein Tempo ändert, trägst du hier nur die neue Zahl ein. Der bisherige Fortschritt bleibt erhalten und rechnet ab diesem Moment mit dem neuen Wert weiter. Kurzformen wie 12k, 2,5m oder 1,2mrd gehen auch.',
+      ariaBoost: 'Täglicher Boost', hBoost: 'Täglicher Boost',
+      boostHint: 'Der Boost schenkt dir 2 Stunden EXP zu deinem aktuellen Tempo. Klicke hier, wenn du ihn im Spiel einsammelst. Die EXP kommen sofort dazu, ein Level-Up wird automatisch verrechnet. Falls du dich vertippt hast, korrigierst du den Stand unten über den Abgleich.',
+      boostBtn: n => 'Boost einsammeln (+' + n + ' EXP)', boostBtn0: 'Boost einsammeln',
+      boostNeedRate: 'Trage zuerst deine EXP pro Stunde ein.', boostDone: n => 'Eingesammelt: +' + n + ' EXP.',
+      boostLast: (w, n) => 'Zuletzt eingesammelt: ' + w + ' (+' + n + ' EXP)',
+      ariaPrev: 'Vorschau', hPrev: 'Vorschau auf spätere Level', stepLab: 'Schrittweite', step1: '1er', step5: '5er', step10: '10er', stepC: 'Eigene',
+      customAria: 'Eigene Schrittweite', rowsLab: 'Zeilen', thLevel: 'Level', thNeed: 'EXP noch nötig', thLeft: 'Restzeit', thWhen: 'Zeitpunkt',
+      ariaSync: 'Stand abgleichen', hSync: 'Stand mit dem Spiel abgleichen', syncLvlLab: 'Level im Spiel', syncExpLab: 'EXP in diesem Level', apply: 'Übernehmen',
+      syncHint: 'Mit „EXP in diesem Level“ ist die Zahl auf deiner EXP-Leiste gemeint. Gleiche ab und zu neu ab, damit sich kleine Abweichungen nicht aufsummieren.',
+      toolsSum: 'Tabellen und Einstellungen', modeLab: 'Wie die Tabelle zu lesen ist',
+      modeReach: 'Wert bei Level N = EXP, um Level N zu erreichen', modeLeave: 'Wert bei Level N = EXP, um Level N zu verlassen',
+      modeHint: 'Standard ist die erste Lesart. Prüfe es einmal: Die Zeile „Level N → N+1 braucht …“ oben muss genau die Zahl zeigen, die dein Spiel bei Level N als Ziel der EXP-Leiste anzeigt. Wenn sie um ein Level verschoben ist, stell auf die zweite Lesart um.',
+      addIdLab: 'Neue Season anlegen, Nummer', addTextLab: 'Tabelle einfügen (je Zeile: Level, Leerzeichen oder Tab, EXP)',
+      addSave: 'Season speichern', addDel: 'Diese Season löschen', reset: 'Alles zurücksetzen', resetArm: 'Wirklich alles löschen? Nochmal klicken',
+      foot: 'Alle Zeiten gehen von gleichbleibenden EXP pro Stunde aus. Level mit Warnhinweis haben in der Tabelle denselben Wert wie ihre Vorgänger. Das sind wahrscheinlich Platzhalter, die Schätzung dort ist unsicher.',
+      seasonOpt: (id, builtin) => 'Season ' + id + (builtin ? '' : ' (eigene)'),
+      maxLevel: 'Maximallevel', maxLine: 'Maximallevel dieser Season-Tabelle erreicht.',
+      needLine: (a, b, n, s) => 'Level ' + a + ' → ' + b + ' braucht ' + n + ' EXP (Season ' + s + ').',
+      at: '', enterRate: 'EXP pro Stunde eintragen', reached: 'erreicht', goalIn: g => 'Level ' + g + ' in', toGo: n => 'noch ' + n + ' EXP',
+      badge: 'Platzhalter?',
+      noRows: m => 'Über Level ' + m + ' hinaus enthält die Tabelle dieser Season keine Werte.',
+      prevMult: s => 'Ziele sind Vielfache von ' + s + '. ', prevUpTo: m => 'Tabelle reicht bis Level ' + m + '.',
+      prevWarn: ' Level mit Warnhinweis wiederholen den Wert ihrer Vorgänger.', prevLast: ' Letzte Zeile ist das Maximallevel.',
+      syncErr: m => 'Bitte ein Level zwischen 1 und ' + m + ' und eine EXP-Zahl ab 0 eintragen.',
+      syncOk: 'Stand übernommen. Ab jetzt laufen die EXP von hier aus weiter.',
+      addErrId: 'Bitte eine ganze Season-Nummer zwischen 1 und 999 angeben.', addErrBuiltin: id => 'Season ' + id + ' ist schon eingebaut. Wähle eine andere Nummer.',
+      addOk: (id, n) => 'Season ' + id + ' gespeichert (' + n + ' Level). Sie ist jetzt ausgewählt.',
+      err_none: 'Keine Zeilen im Format „Level  EXP“ gefunden.', err_start: 'Die Tabelle muss bei Level 2 beginnen.',
+      err_dup: n => 'Level ' + n + ' kommt doppelt vor. Hast du mehrere Seasons eingefügt?', err_gap: n => 'Lücke in der Tabelle bei Level ' + n + '.'
+    },
+    en: {
+      sub: 'Sword x Staff · EXP keeps counting in real time', seasonLab: 'Season',
+      chipLocal: 'This browser only', chipLocalTip: 'Saved in this browser. When you are signed in to claude.ai, your progress is also backed up across devices.',
+      chipSaving: 'Saving …', chipSync: 'Synced', chipSyncTip: 'Your progress is saved to your account and identical on all devices.',
+      chipError: 'Sync unavailable', chipErrorTip: 'The latest change is only saved in this browser.',
+      exTxt: 'These are example values. Sync with your in-game progress below.', exBtn: 'Sync now',
+      ariaNow: 'Current progress', hNow: 'Now', lvlCap: 'Level', nextIn: 'Next level in',
+      ariaPace: 'Pace and goal', hPace: 'Pace and goal', rateLab: 'EXP per hour', ratePh: 'e.g. 250,000 or 2.5m', goalLab: 'Target level',
+      paceHint: 'When your pace changes, just enter the new number here. Your progress so far is kept and continues from this moment at the new rate. Shorthand like 12k, 2.5m or 1.2b works too.',
+      ariaBoost: 'Daily boost', hBoost: 'Daily boost',
+      boostHint: 'The boost gives you 2 hours of EXP at your current pace. Click here when you collect it in the game. The EXP is added immediately and any level-up is applied automatically. If you mis-clicked, correct your progress below with the sync form.',
+      boostBtn: n => 'Collect boost (+' + n + ' EXP)', boostBtn0: 'Collect boost',
+      boostNeedRate: 'Enter your EXP per hour first.', boostDone: n => 'Collected: +' + n + ' EXP.',
+      boostLast: (w, n) => 'Last collected: ' + w + ' (+' + n + ' EXP)',
+      ariaPrev: 'Forecast', hPrev: 'Forecast for later levels', stepLab: 'Step size', step1: '1', step5: '5', step10: '10', stepC: 'Custom',
+      customAria: 'Custom step size', rowsLab: 'Rows', thLevel: 'Level', thNeed: 'EXP needed', thLeft: 'Time left', thWhen: 'When',
+      ariaSync: 'Sync progress', hSync: 'Sync with the game', syncLvlLab: 'Level in game', syncExpLab: 'EXP in this level', apply: 'Apply',
+      syncHint: '"EXP in this level" is the number on your EXP bar. Re-sync now and then so small deviations do not add up.',
+      toolsSum: 'Tables and settings', modeLab: 'How to read the table',
+      modeReach: 'Value at level N = EXP to reach level N', modeLeave: 'Value at level N = EXP to leave level N',
+      modeHint: 'The first reading is the default. Check it once: the line "Level N → N+1 needs …" above must show exactly the target number on your in-game EXP bar at level N. If it is off by one level, switch to the second reading.',
+      addIdLab: 'Add a new season, number', addTextLab: 'Paste table (one row per line: level, space or tab, EXP)',
+      addSave: 'Save season', addDel: 'Delete this season', reset: 'Reset everything', resetArm: 'Really delete everything? Click again',
+      foot: 'All times assume a constant EXP per hour. Levels with a warning have the same value in the table as their predecessors. These are probably placeholders, so the estimate there is uncertain.',
+      seasonOpt: (id, builtin) => 'Season ' + id + (builtin ? '' : ' (custom)'),
+      maxLevel: 'Max level', maxLine: 'Maximum level of this season table reached.',
+      needLine: (a, b, n, s) => 'Level ' + a + ' → ' + b + ' needs ' + n + ' EXP (Season ' + s + ').',
+      at: 'ETA', enterRate: 'Enter EXP per hour', reached: 'reached', goalIn: g => 'Level ' + g + ' in', toGo: n => n + ' EXP to go',
+      badge: 'Placeholder?',
+      noRows: m => 'This season table has no values beyond level ' + m + '.',
+      prevMult: s => 'Targets are multiples of ' + s + '. ', prevUpTo: m => 'Table goes up to level ' + m + '.',
+      prevWarn: ' Levels with a warning repeat the value of their predecessors.', prevLast: ' The last row is the max level.',
+      syncErr: m => 'Enter a level between 1 and ' + m + ' and an EXP value of 0 or more.',
+      syncOk: 'Progress applied. EXP now continues from here.',
+      addErrId: 'Enter a whole season number between 1 and 999.', addErrBuiltin: id => 'Season ' + id + ' is built in. Pick another number.',
+      addOk: (id, n) => 'Season ' + id + ' saved (' + n + ' levels). It is now selected.',
+      err_none: 'No rows in the format "level  EXP" found.', err_start: 'The table must start at level 2.',
+      err_dup: n => 'Level ' + n + ' appears twice. Did you paste more than one season?', err_gap: n => 'Gap in the table at level ' + n + '.'
+    }
+  };
+  // English follows the browser's own English variant (en-US: 12h clock, month/day), otherwise en-GB.
+  function enLocale() {
+    try {
+      const n = String(navigator.language || '');
+      if (/^en(-|$)/i.test(n) && Intl.DateTimeFormat.supportedLocalesOf([n]).length) return n;
+    } catch (e) { /* fall through */ }
+    return 'en-GB';
+  }
+  const FMTS = {
+    de: { locale: 'de-DE', day: 'T', today: 'heute', tomorrow: 'morgen', over: 'über 100 Jahre' },
+    en: { locale: enLocale(), day: 'd', today: 'today', tomorrow: 'tomorrow', over: 'over 100 years' }
+  };
+  const LS_LANG = 'sxs-levelclock-lang';
+  function readLang() {
+    try { const v = localStorage.getItem(LS_LANG); if (v === 'de' || v === 'en') return v; } catch (e) { /* ignore */ }
+    return String(navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en';
+  }
+  let LANG = readLang();
+  function t(k) {
+    const a = Array.prototype.slice.call(arguments, 1);
+    const v = (k in I18N[LANG]) ? I18N[LANG][k] : I18N.de[k];
+    return typeof v === 'function' ? v.apply(null, a) : v;
+  }
+  function etaText(ms, now) { const p = t('at'); return (p ? p + ' ' : '') + fmtEta(ms, now); }
+  function applyStatic() {
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  }
+  function setLang(l) {
+    LANG = l;
+    try { localStorage.setItem(LS_LANG, l); } catch (e) { /* ignore */ }
+    setFmt(FMTS[l]);
+    document.documentElement.lang = l;
+    applyStatic();
+    document.querySelectorAll('#langSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
+    $('resetBtn').textContent = t('reset');
+    resetArmed = false;
+    renderAll();
+  }
+
+  function defaultState() {
+    return {
+      v: 1, season: 1, mode: 'reach',
+      anchor: { level: 51, exp: 8000, t: Date.now() },
+      rate: 6000, goal: 60, step: '5', customStep: 7, rows: 10,
+      custom: {}, example: true, updatedAt: 0, boostAt: 0, boostExp: 0
+    };
+  }
+
+  function sanitize(o) {
+    const d = defaultState();
+    if (!o || typeof o !== 'object') return d;
+    const num = (x, fb) => (typeof x === 'number' && isFinite(x)) ? x : fb;
+    const out = {
+      v: 1,
+      season: Math.round(num(o.season, d.season)),
+      mode: o.mode === 'leave' ? 'leave' : 'reach',
+      anchor: {
+        level: Math.max(1, Math.round(num(o.anchor && o.anchor.level, d.anchor.level))),
+        exp: Math.max(0, num(o.anchor && o.anchor.exp, 0)),
+        t: num(o.anchor && o.anchor.t, Date.now())
+      },
+      rate: Math.max(0, num(o.rate, 0)),
+      goal: Math.max(2, Math.round(num(o.goal, d.goal))),
+      step: ['1', '5', '10', 'c'].includes(String(o.step)) ? String(o.step) : '5',
+      customStep: Math.max(1, Math.round(num(o.customStep, 7))),
+      rows: ROW_CHOICES.includes(o.rows) ? o.rows : 10,
+      custom: {},
+      example: !!o.example,
+      updatedAt: Math.max(0, num(o.updatedAt, 0)),
+      boostAt: Math.max(0, num(o.boostAt, 0)),
+      boostExp: Math.max(0, num(o.boostExp, 0))
+    };
+    if (o.custom && typeof o.custom === 'object') {
+      for (const k of Object.keys(o.custom)) {
+        const a = o.custom[k];
+        if (/^\d{1,3}$/.test(k) && Array.isArray(a) && a.length >= 2 && a.every(x => typeof x === 'number' && isFinite(x) && x >= 0)) out.custom[k] = a;
+      }
+    }
+    return out;
+  }
+
+  function readLocal() {
+    try { const raw = localStorage.getItem(LS_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function writeLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  }
+
+  let state = sanitize(readLocal());
+  let S = null;
+  let renderedLevel = -1;
+  let rowRefs = [];
+
+  // ---------- cloud sync (optional, private per viewer) ----------
+  let docRef = null, syncState = 'local', saveTimer = null, saving = false, dirty = false, snapshotSeen = false;
+
+  function renderChip() {
+    const el = $('chip');
+    const map = {
+      local: [t('chipLocal'), t('chipLocalTip')],
+      saving: [t('chipSaving'), ''],
+      sync: [t('chipSync'), t('chipSyncTip')],
+      error: [t('chipError'), t('chipErrorTip')]
+    };
+    el.dataset.s = syncState === 'saving' ? 'local' : syncState;
+    el.textContent = map[syncState][0];
+    el.title = map[syncState][1];
+  }
+
+  function persist(opts) {
+    opts = opts || {};
+    if (!opts.keepExample) state.example = false;
+    state.updatedAt = Date.now();
+    writeLocal();
+    if (docRef) {
+      dirty = true;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(flush, 600);
+    }
+  }
+
+  async function flush() {
+    if (!docRef || !dirty) return;
+    if (saving) return;
+    saving = true; dirty = false;
+    syncState = 'saving'; renderChip();
+    try {
+      await docRef.set(JSON.parse(JSON.stringify(state)));
+      syncState = 'sync';
+    } catch (e) {
+      syncState = 'error';
+    }
+    saving = false;
+    renderChip();
+    if (dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 600); }
+  }
+
+  function adoptRemote(remote) {
+    state = sanitize(remote);
+    writeLocal();
+    rebuildSeason();
+    renderAll(true);
+  }
+
+  async function initCloud() {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const uid = await user.id();
+      if (!uid) return;
+      docRef = db.doc('data/users/' + uid + '/levelclock');
+      syncState = 'saving'; renderChip();
+      let loadTimer = setTimeout(() => { if (!snapshotSeen) { syncState = 'error'; renderChip(); } }, 10000);
+      docRef.onSnapshot(snap => {
+        if (snap.metadata.hasPendingWrites) return;
+        snapshotSeen = true; clearTimeout(loadTimer);
+        const remote = snap.exists ? snap.data() : null;
+        const rUp = remote && typeof remote.updatedAt === 'number' ? remote.updatedAt : -1;
+        if (remote && rUp > state.updatedAt) {
+          adoptRemote(remote);
+        } else if (!snap.metadata.fromCache && state.updatedAt > rUp && state.updatedAt > 0) {
+          dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 100);
+        }
+        if (!snap.metadata.fromCache && !dirty && !saving) syncState = 'sync';
+        renderChip();
+      }, () => { syncState = 'error'; renderChip(); });
+    } catch (e) {
+      syncState = 'local'; renderChip();
+    }
+  }
+
+  // ---------- season helpers ----------
+  function seasonArr(id) { return BUILTIN[id] || state.custom[id] || null; }
+  function seasonIds() {
+    return [...new Set([...Object.keys(BUILTIN), ...Object.keys(state.custom)])].map(Number).sort((a, b) => a - b);
+  }
+  function rebuildSeason() {
+    let arr = seasonArr(state.season);
+    if (!arr) { state.season = 1; arr = BUILTIN[1]; }
+    S = buildSeason(arr, state.mode);
+    state.anchor.level = clamp(state.anchor.level, 1, S.maxLevel);
+    state.goal = clamp(state.goal, 2, S.maxLevel);
+  }
+  function commitAnchor(now) {
+    now = now || Date.now();
+    const lv = live(S, state.anchor, state.rate, now);
+    state.anchor = { level: lv.level, exp: lv.exp, t: now };
+  }
+  function stepValue() {
+    return state.step === 'c' ? Math.max(1, state.customStep) : parseInt(state.step, 10);
+  }
+
+  // ---------- rendering ----------
+  function setVal(el, v) { if (document.activeElement !== el) el.value = v; }
+
+  function renderControls(force) {
+    const sel = $('season');
+    sel.innerHTML = '';
+    for (const id of seasonIds()) {
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = t('seasonOpt', id, !!BUILTIN[id]);
+      sel.appendChild(o);
+    }
+    sel.value = String(state.season);
+    $('delSeason').hidden = !!BUILTIN[state.season];
+    $('modeSel').value = state.mode;
+    setVal($('rate'), state.rate ? fmtInt(state.rate) : '');
+    setVal($('goal'), String(state.goal));
+    setVal($('customStep'), String(state.customStep));
+    document.querySelectorAll('#stepSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.step === state.step)));
+    $('customStep').style.opacity = state.step === 'c' ? '1' : '.55';
+    const rs = $('rowsSel');
+    if (!rs.options.length) {
+      for (const n of ROW_CHOICES) { const o = document.createElement('option'); o.value = n; o.textContent = n; rs.appendChild(o); }
+    }
+    rs.value = String(state.rows);
+    $('exampleBanner').hidden = !state.example;
+    $('boostBtn').textContent = state.rate > 0 ? t('boostBtn', fmtInt(state.rate * BOOST_HOURS)) : t('boostBtn0');
+    $('boostLast').textContent = state.boostAt > 0 ? t('boostLast', fmtEta(state.boostAt, Date.now()), fmtInt(state.boostExp)) : '';
+    renderChip();
+  }
+
+  function renderPreview(lv) {
+    renderedLevel = lv.level;
+    const step = stepValue();
+    const body = $('prevBody');
+    body.innerHTML = '';
+    rowRefs = [];
+    let first = (Math.floor(lv.level / step) + 1) * step;
+    let anyFlag = false;
+    for (let k = 0; k < state.rows; k++) {
+      const L = first + k * step;
+      if (L > S.maxLevel) break;
+      const tr = document.createElement('tr');
+      const c = [document.createElement('td'), document.createElement('td'), document.createElement('td'), document.createElement('td')];
+      c[0].textContent = String(L);
+      if (S.flag[L]) {
+        const b = document.createElement('span');
+        b.className = 'badge'; b.textContent = t('badge');
+        c[0].appendChild(b);
+        anyFlag = true;
+      }
+      c.forEach(x => tr.appendChild(x));
+      body.appendChild(tr);
+      rowRefs.push({ L, c });
+    }
+    const note = $('prevNote');
+    if (!rowRefs.length) note.textContent = t('noRows', S.maxLevel);
+    else {
+      const lastL = rowRefs[rowRefs.length - 1].L;
+      note.textContent = (step > 1 ? t('prevMult', step) : '') + t('prevUpTo', S.maxLevel) + (anyFlag ? t('prevWarn') : '');
+      if (lastL >= S.maxLevel) note.textContent += t('prevLast');
+    }
+  }
+
+  function tick() {
+    const now = Date.now();
+    const lv = live(S, state.anchor, state.rate, now);
+    $('lvl').textContent = String(lv.level);
+    const atMax = lv.level >= S.maxLevel;
+    if (atMax) {
+      $('expNow').textContent = fmtInt(lv.exp);
+      $('expNeed').textContent = '–';
+      $('pct').textContent = t('maxLevel');
+      $('barFill').style.width = '100%';
+      $('barBox').setAttribute('aria-valuenow', '100');
+      $('needLine').textContent = t('maxLine');
+      $('countNext').textContent = '–';
+      $('etaNext').textContent = '';
+    } else {
+      const pct = clamp(lv.exp / lv.need * 100, 0, 100);
+      $('expNow').textContent = fmtInt(lv.exp);
+      $('expNeed').textContent = fmtInt(lv.need);
+      $('pct').textContent = pct.toLocaleString(FMT.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+      $('barFill').style.width = pct + '%';
+      $('barBox').setAttribute('aria-valuenow', String(Math.round(pct)));
+      $('needLine').textContent = t('needLine', lv.level, lv.level + 1, fmtInt(lv.need), state.season);
+      const secs = secondsTo(S, lv.P, state.rate, lv.level + 1);
+      $('countNext').textContent = state.rate > 0 ? fmtDur(secs) : '–';
+      $('etaNext').textContent = state.rate > 0 ? etaText(now + secs * 1000, now) : t('enterRate');
+    }
+    const G = clamp(state.goal, 2, S.maxLevel);
+    $('goalLab').textContent = t('goalIn', G);
+    if (lv.level >= G) {
+      $('countGoal').textContent = t('reached');
+      $('etaGoal').textContent = '';
+    } else {
+      const remXp = S.cum[G] - lv.P;
+      const secs = secondsTo(S, lv.P, state.rate, G);
+      $('countGoal').textContent = state.rate > 0 ? fmtDur(secs) : '–';
+      $('etaGoal').textContent = (state.rate > 0 ? etaText(now + secs * 1000, now) + ' · ' : '') + t('toGo', fmtInt(remXp));
+    }
+    if (lv.level !== renderedLevel) renderPreview(lv);
+    for (const r of rowRefs) {
+      const remXp = S.cum[r.L] - lv.P;
+      const secs = secondsTo(S, lv.P, state.rate, r.L);
+      r.c[1].textContent = fmtInt(Math.max(0, remXp));
+      r.c[2].textContent = state.rate > 0 ? fmtDur(secs) : '–';
+      r.c[3].textContent = state.rate > 0 ? fmtEta(now + secs * 1000, now) : '–';
+    }
+  }
+
+  function renderAll(force) {
+    renderControls(force);
+    renderedLevel = -1;
+    tick();
+  }
+
+  // ---------- handlers ----------
+  function flashBad(el) { el.classList.add('bad'); setTimeout(() => el.classList.remove('bad'), 1400); }
+
+  $('season').addEventListener('change', e => {
+    commitAnchor();
+    state.season = parseInt(e.target.value, 10);
+    rebuildSeason();
+    persist();
+    renderAll();
+  });
+
+  $('rate').addEventListener('change', e => {
+    const v = parseNum(e.target.value);
+    if (!(v >= 0)) { flashBad(e.target); e.target.value = state.rate ? fmtInt(state.rate) : ''; return; }
+    commitAnchor();
+    state.rate = v;
+    e.target.value = fmtInt(v);
+    persist();
+    renderAll();
+  });
+
+  $('goal').addEventListener('change', e => {
+    const v = parseNum(e.target.value);
+    if (!(v >= 2)) { flashBad(e.target); e.target.value = String(state.goal); return; }
+    state.goal = clamp(Math.round(v), 2, S.maxLevel);
+    persist();
+    renderAll();
+  });
+
+  document.querySelectorAll('#stepSeg button').forEach(b => b.addEventListener('click', () => {
+    state.step = b.dataset.step;
+    persist();
+    renderAll();
+    if (state.step === 'c') $('customStep').focus();
+  }));
+  $('customStep').addEventListener('change', e => {
+    const v = parseNum(e.target.value);
+    if (!(v >= 1)) { flashBad(e.target); e.target.value = String(state.customStep); return; }
+    state.customStep = Math.round(v);
+    state.step = 'c';
+    persist();
+    renderAll();
+  });
+  $('rowsSel').addEventListener('change', e => {
+    state.rows = parseInt(e.target.value, 10);
+    persist();
+    renderAll();
+  });
+
+  $('modeSel').addEventListener('change', e => {
+    commitAnchor();
+    state.mode = e.target.value === 'leave' ? 'leave' : 'reach';
+    rebuildSeason();
+    persist();
+    renderAll();
+  });
+
+  $('syncForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const msg = $('syncMsg');
+    const lvl = parseNum($('syncLvl').value);
+    const expRaw = $('syncExp').value.trim();
+    const exp = expRaw === '' ? 0 : parseNum(expRaw);
+    msg.classList.remove('bad');
+    if (!(lvl >= 1) || lvl > S.maxLevel || !(exp >= 0)) {
+      msg.classList.add('bad');
+      msg.textContent = t('syncErr', S.maxLevel);
+      return;
+    }
+    state.anchor = { level: Math.round(lvl), exp: exp, t: Date.now() };
+    persist();
+    $('syncLvl').value = '';
+    $('syncExp').value = '';
+    const okText = t('syncOk');
+    msg.textContent = okText;
+    setTimeout(() => { if (msg.textContent === okText) msg.textContent = ''; }, 5000);
+    renderAll();
+  });
+
+  $('jumpSync').addEventListener('click', () => {
+    $('syncLvl').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('syncLvl').focus({ preventScroll: true });
+  });
+
+  $('addForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const msg = $('addMsg');
+    msg.classList.add('bad');
+    const id = parseNum($('addId').value);
+    if (!(id >= 1 && id <= 999) || Math.round(id) !== id) { msg.textContent = t('addErrId'); return; }
+    if (BUILTIN[id]) { msg.textContent = t('addErrBuiltin', id); return; }
+    const res = parseTable($('addText').value);
+    if (res.err) { msg.textContent = t('err_' + res.err, res.n); return; }
+    commitAnchor();
+    state.custom[String(id)] = res.arr;
+    state.season = id;
+    rebuildSeason();
+    persist();
+    $('addText').value = '';
+    $('addId').value = '';
+    msg.classList.remove('bad');
+    msg.textContent = t('addOk', id, res.arr.length);
+    renderAll();
+  });
+
+  $('delSeason').addEventListener('click', () => {
+    if (BUILTIN[state.season]) return;
+    commitAnchor();
+    delete state.custom[String(state.season)];
+    state.season = 1;
+    rebuildSeason();
+    persist();
+    renderAll();
+  });
+
+  $('resetBtn').addEventListener('click', () => {
+    const b = $('resetBtn');
+    if (!resetArmed) {
+      resetArmed = true;
+      b.textContent = t('resetArm');
+      resetTimer = setTimeout(() => { resetArmed = false; b.textContent = t('reset'); }, 5000);
+      return;
+    }
+    clearTimeout(resetTimer);
+    resetArmed = false;
+    b.textContent = t('reset');
+    state = defaultState();
+    rebuildSeason();
+    persist({ keepExample: true });
+    renderAll();
+  });
+
+  $('boostBtn').addEventListener('click', () => {
+    const msg = $('boostMsg');
+    msg.classList.remove('bad');
+    if (!(state.rate > 0)) { msg.classList.add('bad'); msg.textContent = t('boostNeedRate'); return; }
+    const now = Date.now();
+    commitAnchor(now);
+    const gain = state.rate * BOOST_HOURS;
+    state.anchor.exp += gain;
+    commitAnchor(now);
+    state.boostAt = now;
+    state.boostExp = gain;
+    persist();
+    const okText = t('boostDone', fmtInt(gain));
+    msg.textContent = okText;
+    setTimeout(() => { if (msg.textContent === okText) msg.textContent = ''; }, 5000);
+    renderAll();
+  });
+
+  document.querySelectorAll('#langSeg button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  window.addEventListener('focus', tick);
+
+  // ---------- start ----------
+  rebuildSeason();
+  setLang(LANG);
+  setInterval(tick, 1000);
+  initCloud();
+})();
+</script>
+
+</body>
+</html>
